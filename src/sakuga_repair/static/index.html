@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>Sakuga Repair</title>
+    <link rel="icon" href="/static/mark.svg" />
+    <link rel="stylesheet" href="/static/style.css" />
+    <script defer src="/static/desk.js"></script>
+  </head>
+  <body>
+    <header id="top" class="top">
+      <div class="brand">
+        <img width="35" height="26" src="/static/mark.svg" alt="" />
+        <h1>Sakuga Repair</h1>
+      </div>
+      <div class="file">
+        <svg aria-hidden="true"><use href="/static/icons.svg#film"></use></svg
+        ><strong id="filename">Loading clip…</strong><span id="specs"></span>
+      </div>
+      <div class="bar viewbar" id="viewbar">
+        <div class="group tabs" aria-label="View mode">
+          <button data-view="before"><span class="ab" aria-hidden="true">A</span>Before</button>
+          <button data-view="split" aria-pressed="true">
+            <svg aria-hidden="true"><use href="/static/icons.svg#compare"></use></svg>Split
+          </button>
+          <button data-view="after"><span class="ab" aria-hidden="true">B</span>After</button>
+          <button data-view="diff" title="Highlight only changed RGB pixels"><span class="ab" aria-hidden="true">Δ</span>Diff</button>
+        </div>
+        <span class="divider"></span>
+        <button
+          aria-label="Onion skin"
+          id="onion"
+          class="subtle"
+          aria-pressed="false"
+          title="Previous exposure overlay (O)"
+        >
+          <svg aria-hidden="true"><use href="/static/icons.svg#onion"></use></svg><span>Onion skin</span>
+        </button>
+
+        <button class="subtle" aria-label="Toggle zoom" id="fit" title="Toggle fit or 2× zoom">
+          <svg aria-hidden="true"><use href="/static/icons.svg#fit"></use></svg><span>Fit</span>
+        </button>
+        <button class="icon subtle" id="full" title="Fullscreen (F)" aria-label="Fullscreen">
+          <svg aria-hidden="true"><use href="/static/icons.svg#fullscreen"></use></svg>
+        </button>
+      </div>
+      <div class="top-actions" id="actions">
+        <button class="subtle" aria-label="Open clip" id="open" title="Open a local video">
+          <svg aria-hidden="true"><use href="/static/icons.svg#folder"></use></svg><span>Open clip</span>
+        </button>
+        <input type="file" id="file" hidden accept=".mp4,.webm,.mkv,.avi,.mov" />
+        <button
+          id="keys"
+          title="Keyboard shortcuts (?)"
+          aria-label="Keyboard shortcuts"
+          class="subtle icon"
+        >
+          <svg aria-hidden="true"><use href="/static/icons.svg#keyboard"></use></svg>
+        </button>
+        <button class="primary" id="export">
+          <svg aria-hidden="true"><use href="/static/icons.svg#export"></use></svg>Export
+        </button>
+      </div>
+    </header>
+    <main>
+      <section class="monitor" aria-label="Frame monitor" id="monitor">
+        <div id="stage" class="stage">
+          <div class="picture" id="picture">
+            <canvas id="image" aria-label="Before and after comparison"></canvas>
+            <canvas id="overlay" aria-label="Mask editor"></canvas>
+            <span id="preLabel" class="corner"><b>A</b>Before</span>
+            <span id="postLabel" class="corner"><b>B</b>After</span>
+            <div
+              id="wipe"
+              role="slider"
+              aria-label="Comparison split"
+              tabindex="0"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              aria-valuenow="50"
+            >
+              <div>
+                <svg aria-hidden="true"><use href="/static/icons.svg#back"></use></svg
+                ><svg aria-hidden="true"><use href="/static/icons.svg#forward"></use></svg>
+              </div>
+            </div>
+            <div id="tip" hidden></div>
+          </div>
+        </div>
+        <div class="scrub">
+          <canvas id="ruler" aria-hidden="true"></canvas>
+          <input type="range" min="1" value="1" max="42" id="playhead" aria-label="Frame" />
+        </div>
+        <div class="transport">
+          <div class="frame-readout">
+            <span class="tc">TC</span><b id="time">00:00:00:00</b><span id="frameCount"></span>
+          </div>
+          <div class="deck">
+            <button
+              class="subtle icon"
+              id="prevHold"
+              aria-label="Previous exposure"
+              title="Previous exposure (Shift + ←)"
+            >
+              <svg aria-hidden="true"><use href="/static/icons.svg#prev"></use></svg>
+            </button>
+            <button class="subtle icon" id="prev" aria-label="Previous frame" title="Step back (←)">
+              <svg aria-hidden="true"><use href="/static/icons.svg#back"></use></svg>
+            </button>
+            <button class="play icon" id="play" aria-label="Play" title="Play or pause (Space)">
+              <svg aria-hidden="true"><use href="/static/icons.svg#play"></use></svg>
+            </button>
+            <button class="subtle icon" id="next" aria-label="Next frame" title="Step (→)">
+              <svg aria-hidden="true"><use href="/static/icons.svg#forward"></use></svg>
+            </button>
+            <button
+              class="subtle icon"
+              id="nextHold"
+              aria-label="Next exposure"
+              title="Next exposure (Shift + →)"
+            >
+              <svg aria-hidden="true"><use href="/static/icons.svg#next"></use></svg>
+            </button>
+          </div>
+          <div class="playback">
+            <span class="speed-label">Speed</span>
+            <div class="group speeds" aria-label="Playback speed">
+              <button data-speed="0.25">0.25×</button
+              ><button data-speed="1" aria-pressed="true">1×</button>
+            </div>
+          </div>
+        </div>
+      </section>
+      <aside aria-label="Exposure inspector">
+        <section class="signal" aria-label="Frame readout and luma waveform">
+          <div class="counter">
+            <canvas id="matrix" width="210" height="72" role="img" aria-label="Current frame"></canvas>
+            <div class="counter-detail">
+              <span id="patchInfo"></span>
+              <span id="held"></span>
+            </div>
+          </div>
+          <div class="scope originalScope">
+            <div class="scope-title"><span>A / Luma</span><span>8 BIT</span></div>
+            <div class="scope-screen">
+              <canvas
+                width="481"
+                height="193"
+                id="waveformA"
+                role="img"
+                aria-label="Original luma by horizontal picture position, from 0 to 255"
+              ></canvas>
+              <div aria-hidden="true" class="scale"><span>255</span><span>128</span><span>0</span></div>
+            </div>
+          </div>
+          <div class="scope">
+            <div class="scope-title">
+              <span id="scopeSource">B / Luma</span>
+              <span>8 BIT</span>
+            </div>
+            <div class="scope-screen">
+              <canvas
+                width="481"
+                height="193"
+                id="waveform"
+                role="img"
+                aria-label="Luma by horizontal picture position, from 0 to 255"
+              ></canvas>
+              <div aria-hidden="true" class="scale"><span>255</span><span>128</span><span>0</span></div>
+            </div>
+          </div>
+          <div class="meters">
+            <span title="Local flow after camera motion is subtracted, normalized to a 192 px long edge"
+              >Flow <b id="flow"></b
+            ></span>
+            <span title="Drop in edge sharpness relative to nearby drawings"
+              >Softness <b id="softness"></b
+            ></span>
+          </div>
+        </section>
+        <section class="block routeBlock">
+          <h2><span class="idx">01</span>Exposure <span id="range" class="num push"></span></h2>
+          <div class="scanLine">
+            <span id="suggestion"></span><span class="push" id="exposureNo"></span>
+          </div>
+          <div class="keygrid">
+            <button data-route="keep_original" title="Keep original (1)"><kbd>01</kbd>Keep</button>
+            <button data-route="neighbor_copy" title="Neighbor copy (2)"><kbd>02</kbd>Neighbor</button>
+            <button data-route="smear_preserve" title="Protect a smear (3)"><kbd>03</kbd>Smear</button>
+            <button data-route="ai_repaint" title="Queue for repaint (4)"><kbd>04</kbd>Redraw</button>
+          </div>
+          <div class="reviewRow">
+            <select id="verdict" aria-label="Review decision">
+              <option value="">Unreviewed</option>
+              <option value="keep">Keep</option>
+              <option value="donor">Donor</option>
+              <option value="redraw">Redraw</option>
+              <option value="occlusion">Occlusion</option>
+              <option value="unsure">Unsure</option>
+            </select>
+            <input
+              type="text"
+              id="reason"
+              maxlength="1000"
+              aria-label="Review reason"
+              placeholder="Add a note"
+            />
+            <button class="icon" title="Save review note" id="note" aria-label="Save review note">
+              <svg aria-hidden="true"><use href="/static/icons.svg#check"></use></svg>
+            </button>
+          </div>
+        </section>
+        <section class="block maskBlock">
+          <h2>
+            <span class="idx">02</span>Layer mask<span
+              id="coverage"
+              title="Coverage of the displayed mask"
+              class="num push"
+            ></span>
+            <button
+              id="visible"
+              class="subtle icon"
+              aria-label="Toggle mask visibility"
+              title="Show or hide mask (M)"
+              aria-pressed="false"
+            >
+              <svg aria-hidden="true"><use href="/static/icons.svg#eye"></use></svg>
+            </button>
+          </h2>
+          <div class="group layer">
+            <button data-mode="character" aria-pressed="true">Character</button>
+            <button data-mode="background" title="Invert the character mask">Background</button>
+            <button data-mode="both">Both</button>
+          </div>
+          <div class="tools" aria-label="Mask tools">
+            <button data-tool="pick" title="Select connected color">
+              <svg aria-hidden="true"><use href="/static/icons.svg#pick"></use></svg
+              ><span id="pickName">Pick</span>
+            </button>
+            <button data-tool="brush" title="Paint character mask (B)">
+              <svg aria-hidden="true"><use href="/static/icons.svg#brush"></use></svg>Brush
+            </button>
+            <button data-tool="erase" title="Erase character mask (E)">
+              <svg aria-hidden="true"><use href="/static/icons.svg#erase"></use></svg>Erase
+            </button>
+            <button data-tool="box" title="Draw a donor search box">
+              <svg aria-hidden="true"><use href="/static/icons.svg#box"></use></svg>Box
+            </button>
+          </div>
+          <div class="sizeRow">
+            <label for="size">Size</label
+            ><input type="range" id="size" min="1" max="160" value="32" /><output id="pixels" for="size"
+              >32 px</output
+            >
+          </div>
+          <div class="maskActions">
+            <button id="undo" class="icon subtle" aria-label="Undo stroke" title="Undo (Ctrl + Z)">
+              <svg aria-hidden="true"><use href="/static/icons.svg#undo"></use></svg>
+            </button>
+            <button id="clear" class="icon subtle" aria-label="Clear mask" title="Clear mask">
+              <svg aria-hidden="true"><use href="/static/icons.svg#trash"></use></svg>
+            </button>
+
+            <button id="saveMask" class="push">Save mask</button>
+          </div>
+        </section>
+        <section class="block fixBlock">
+          <h2>
+            <span class="idx">03</span>Repair<span
+              class="push"
+              id="revision"
+              title="Current draft"
+            ></span>
+          </h2>
+          <div class="buildRow">
+            <button id="polish">
+              <svg aria-hidden="true"><use href="/static/icons.svg#polish"></use></svg>CV polish
+            </button>
+            <button id="donor" title="Use the saved layer mask or an explicit box">
+              <svg aria-hidden="true"><use href="/static/icons.svg#swap"></use></svg>Use donor
+            </button>
+          </div>
+          <button id="sheets">
+            <svg aria-hidden="true"><use href="/static/icons.svg#sheets"></use></svg>2×2 sheets<svg
+              aria-hidden="true"
+            >
+              <use href="/static/icons.svg#forward"></use>
+            </svg>
+          </button>
+        </section>
+      </aside>
+      <section class="timeline" aria-label="Exposure timeline">
+        <div class="timelineHead">
+          <h2>
+            <svg aria-hidden="true"><use href="/static/icons.svg#timeline"></use></svg>Exposures
+            <span id="holdCount"></span>
+          </h2>
+          <div class="filters">
+            <button data-filter="all" aria-pressed="true">All</button>
+            <button data-filter="flagged">Flagged <span id="flags"></span></button>
+            <button data-filter="patched">Patched <span id="patched"></span></button>
+            <button data-filter="reviewed">Reviewed <span id="reviewed"></span></button>
+          </div>
+          <div class="legend push">
+            <span><b class="badge cv">CV</b>Polish</span>
+            <span><b class="badge">DONOR</b><b class="badge">REDRAW</b>Replacement</span>
+            <span
+              ><svg aria-hidden="true"><use href="/static/icons.svg#check"></use></svg>Reviewed</span
+            >
+          </div>
+          <div class="stripNav">
+            <button
+              class="subtle icon"
+              id="stripLeft"
+              title="Scroll exposures left"
+              aria-label="Scroll exposures left"
+            >
+              <svg aria-hidden="true"><use href="/static/icons.svg#back"></use></svg>
+            </button>
+            <button
+              class="subtle icon"
+              id="stripRight"
+              title="Scroll exposures right"
+              aria-label="Scroll exposures right"
+            >
+              <svg aria-hidden="true"><use href="/static/icons.svg#forward"></use></svg>
+            </button>
+          </div>
+        </div>
+        <div id="strip" tabindex="0"></div>
+      </section>
+    </main>
+    <footer>
+      <button class="audit subtle" id="audit">
+        <svg aria-hidden="true"><use href="/static/icons.svg#shield"></use></svg
+        ><span>Verification pending</span>
+      </button>
+      <span id="status" role="status"></span>
+      <span class="push footerProject">Local <b>/</b> <span id="project"></span></span>
+      <span class="footerVersion">v0.1.0</span>
+    </footer>
+    <dialog id="dialog">
+      <div class="dialogBar">
+        <h2 id="dialogTitle"></h2>
+        <button id="close" class="icon subtle push" aria-label="Close">
+          <svg aria-hidden="true"><use href="/static/icons.svg#close"></use></svg>
+        </button>
+      </div>
+      <div id="dialogBody"></div>
+    </dialog>
+    <div id="toast" hidden role="alert"></div>
+    <div id="busy" hidden role="status">
+      <div><b></b><span></span></div>
+    </div>
+  </body>
+</html>
